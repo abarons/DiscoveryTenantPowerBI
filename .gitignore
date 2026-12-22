@@ -1,0 +1,10 @@
+# Mantiene Output/.gitkeep; ignora file e cartelle generati al suo interno.
+/Output/*
+!/Output/.gitkeep
+
+# Ignora i log in qualsiasi sottocartella.
+*.log
+
+# Mantiene Input/.gitkeep; ignora file e cartelle con dati tenant locali.
+/Input/*
+!/Input/.gitkeep
