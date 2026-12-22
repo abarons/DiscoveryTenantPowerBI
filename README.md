@@ -1,42 +1,60 @@
 # Power BI Service Discovery
 
-Raccolta di script PowerShell per assessment e discovery **locale** di un tenant Power BI Service. Gli script esportano inventari e metadati in CSV o JSON; non creano, modificano o eliminano report e workspace, né distribuiscono contenuti.
+A collection of PowerShell scripts for local assessment and discovery of a Power BI Service tenant. The scripts export inventories and metadata to CSV or JSON. They do not create, modify, or delete reports or workspaces, and they do not deploy content.
 
-## Oggetti Power BI raccolti
+## Examples
 
-| Oggetto | Che cos'è | Dove viene raccolto |
+### Architecture
+
+![Logical architecture for collecting Power BI tenant data](Images/Logical_Architecture.png)
+
+### Power BI Model
+
+![Example Power BI Desktop data model built from the collected data](Images/Power_BI_Data_Model.png)
+
+### Reports Examples
+
+![Tenant inventory and workspace analysis dashboard](Images/Screenshot%202026-12-22%20151849.png)
+
+![User principal distribution by domain](Images/Screenshot%202026-12-22%20152908.png)
+
+![Distribution of activity events by action](Images/Screenshot%202026-12-22%20152929.png)
+
+![Activity event counts by action](Images/Screenshot%202026-12-22%20152943.png)
+
+## Power BI objects
+
+| Object | Description | Collected by |
 | --- | --- | --- |
-| **Workspace** | Contenitore/collaborazione in cui sono organizzati contenuti Power BI. | [01_workspaces.ps1](./01_workspaces.ps1) |
-| **Utenti e gruppi** | Principal (utenti e gruppi) a cui è stato assegnato accesso ai workspace. Lo script `06` non espande i membri dei gruppi Entra ID. | [02_users.ps1](./02_users.ps1), [06_groups.ps1](./06_groups.ps1) |
-| **Report** | Contenuto interattivo con pagine e visualizzazioni; in genere usa un modello semantico. | [03_reports.ps1](./03_reports.ps1) |
-| **Modello semantico (dataset)** | Modello dati interrogato dai report. Le API e i cmdlet usati in questi script mantengono il termine storico `Dataset`. | [04_datasets.ps1](./04_datasets.ps1) |
-| **Datasource** | Informazioni sulla connessione usata da un modello semantico o da un dataflow, ad esempio tipo e dettagli della connessione. Può rivelare nomi di server, database o URL. | [05_datasets_datasources.ps1](./05_datasets_datasources.ps1), [10_dataflows_datasources.ps1](./10_dataflows_datasources.ps1) |
-| **App** | Pacchetto di contenuti pubblicato da un workspace e distribuito ai destinatari. È distinta dall'appartenenza al workspace. | [07_apps.ps1](./07_apps.ps1) |
-| **Dashboard** | Canvas a pagina singola composto da riquadri (*tiles*); non è la stessa cosa di un report multipagina. | [08_dashboards.ps1](./08_dashboards.ps1) |
-| **Dataflow** | Preparazione e trasformazione dei dati con Power Query nel servizio, potenzialmente usata da modelli semantici. | [09_dataflows.ps1](./09_dataflows.ps1) |
-| **Activity events** | Eventi di audit/attività del tenant, con informazioni come azione, utente e orario; l'API limita la finestra agli ultimi 28 giorni. | [11_activity_events.ps1](./11_activity_events.ps1) |
-| **Global Scan** | Metadati su workspace e artefatti, incluse lineage, datasource e utenti degli artefatti. Non richiede schema o espressioni dei modelli semantici. | [99_GlobalScan.ps1](./99_GlobalScan.ps1) |
+| **Workspace** | A container for organizing Power BI content and collaboration. | [01_workspaces.ps1](./01_workspaces.ps1) |
+| **Users and groups** | Principals assigned access to workspaces. Script `06` does not expand Entra ID group membership. | [02_users.ps1](./02_users.ps1), [06_groups.ps1](./06_groups.ps1) |
+| **Report** | Interactive content with pages and visualizations; typically uses a semantic model. | [03_reports.ps1](./03_reports.ps1) |
+| **Semantic model (dataset)** | The data model queried by reports. These scripts retain the historical `Dataset` terminology used by the APIs and cmdlets. | [04_datasets.ps1](./04_datasets.ps1) |
+| **Datasource** | Connection information used by a semantic model or dataflow, such as connection type and details. It may reveal server, database, or URL names. | [05_datasets_datasources.ps1](./05_datasets_datasources.ps1), [10_dataflows_datasources.ps1](./10_dataflows_datasources.ps1) |
+| **App** | A package of content published from a workspace and distributed to recipients. It is distinct from workspace membership. | [07_apps.ps1](./07_apps.ps1) |
+| **Dashboard** | A single-page canvas made up of tiles; it is different from a multi-page report. | [08_dashboards.ps1](./08_dashboards.ps1) |
+| **Dataflow** | A Power Query data-preparation and transformation asset in the service, potentially used by semantic models. | [09_dataflows.ps1](./09_dataflows.ps1) |
+| **Activity events** | Tenant audit and activity events, including actions, users, and timestamps. The API limits the query window to the most recent 28 days. | [11_activity_events.ps1](./11_activity_events.ps1) |
+| **Global scan** | Metadata about workspaces and artifacts, including lineage, datasources, and artifact users. It does not request semantic model schemas or expressions. | [99_GlobalScan.ps1](./99_GlobalScan.ps1) |
 
-## Script e flusso di esecuzione
+## Scripts and execution flow
 
-[00_main_DownloadObjects_Tenant_PBI.ps1](./00_main_DownloadObjects_Tenant_PBI.ps1) è l'orchestratore: apre una sessione interattiva, esegue in sequenza gli script standard `01`–`10` e chiude la sessione anche in caso di errore.
+[00_main_DownloadObjects_Tenant_PBI.ps1](./00_main_DownloadObjects_Tenant_PBI.ps1) is the orchestrator. It opens an interactive session, runs the standard scripts `01`–`10` in sequence, and closes the session even if an error occurs.
 
-Gli script `11` e `99` sono opzionali:
+Scripts `11` and `99` are optional:
 
-- `11` divide gli activity events in richieste giornaliere UTC.
-- `99` invia i workspace in batch da massimo 100 elementi, controlla lo stato del job asincrono e salva il risultato JSON.
+- `11` splits activity-event collection into daily UTC requests and saves each day's events as a JSON file.
+- `99` submits workspaces in batches of up to 100, polls the asynchronous job status, and saves the result as JSON.
 
-Lo script `11` salva gli eventi di ogni giornata in un file JSON.
+Scripts [05_datasets_datasources.ps1](./05_datasets_datasources.ps1), [06_groups.ps1](./06_groups.ps1), and [10_dataflows_datasources.ps1](./10_dataflows_datasources.ps1) read the respective output from scripts `04`, `02`, and `09`. The main script runs them in the required order.
 
-Gli script `05_datasets_datasources.ps1`, `06_groups.ps1` e `10_dataflows_datasources.ps1` leggono rispettivamente i risultati di `04`, `02` e `09`. Il main li esegue nell'ordine necessario.
+## PowerShell versions and modules
 
-## Versioni PowerShell e moduli
+The main script requires **`MicrosoftPowerBIMgmt` version 1.3.84 or later** and checks the version before starting.
 
-Il main richiede **`MicrosoftPowerBIMgmt` versione 1.3.84 o superiore** e controlla la versione prima di avviarsi.
+The cmdlets used by the scripts are provided by these modules included in the `MicrosoftPowerBIMgmt` package:
 
-I cmdlet usati provengono da questi moduli inclusi nel pacchetto `MicrosoftPowerBIMgmt`:
-
-| Modulo | Versione richiesta | Cmdlet usati |
+| Module | Required version | Cmdlets used |
 | --- | --- | --- |
 | `MicrosoftPowerBIMgmt.Profile` | `>= 1.3.84` | `Connect-PowerBIServiceAccount`, `Disconnect-PowerBIServiceAccount`, `Invoke-PowerBIRestMethod` |
 | `MicrosoftPowerBIMgmt.Workspaces` | `>= 1.3.84` | `Get-PowerBIWorkspace` |
@@ -44,19 +62,19 @@ I cmdlet usati provengono da questi moduli inclusi nel pacchetto `MicrosoftPower
 | `MicrosoftPowerBIMgmt.Data` | `>= 1.3.84` | `Get-PowerBIDataset`, `Get-PowerBIDatasource` |
 | `MicrosoftPowerBIMgmt.Admin` | `>= 1.3.84` | `Get-PowerBIActivityEvent` |
 
-Installazione per l'utente corrente:
+Install for the current user:
 
 ```powershell
 Install-Module -Name MicrosoftPowerBIMgmt -MinimumVersion 1.3.84 -Scope CurrentUser
 ```
 
-Aggiornamento del modulo:
+Update the module:
 
 ```powershell
 Update-Module -Name MicrosoftPowerBIMgmt
 ```
 
-Elenco delle versioni installate:
+List installed versions:
 
 ```powershell
 Get-Module -ListAvailable -Name MicrosoftPowerBIMgmt* |
@@ -64,44 +82,44 @@ Get-Module -ListAvailable -Name MicrosoftPowerBIMgmt* |
     Select-Object Name, Version
 ```
 
-Il pacchetto comprende anche altri moduli, ad esempio `MicrosoftPowerBIMgmt.Capacities`, che questi script non usano direttamente.
+The package also includes other modules, such as `MicrosoftPowerBIMgmt.Capacities`, which these scripts do not use directly.
 
-Ambienti PowerShell: Windows PowerShell 5.1 o PowerShell 7.
+Supported environments: Windows PowerShell 5.1 and PowerShell 7.
 
-Il controllo della versione del modulo viene eseguito dal main. Gli script singoli presuppongono che il modulo sia installato e che la sessione Power BI sia già autenticata.
+The main script checks the module version. Individual scripts require the module to be installed and an existing authenticated Power BI session.
 
-## Permessi e autenticazione
+## Permissions and authentication
 
-Il main esegue il login interattivo tramite `Connect-PowerBIServiceAccount`. Gli script singoli richiedono una sessione già autenticata con lo stesso cmdlet.
+The main script signs in interactively with `Connect-PowerBIServiceAccount`. Individual scripts require an existing session authenticated with the same cmdlet.
 
-Le chiamate `Scope Organization` richiedono un amministratore del tenant Power BI; le API amministrative richiedono inoltre i permessi e le impostazioni tenant previsti per ciascun endpoint. Il main supporta il login interattivo di un account. La metadata scan accetta anche l'autenticazione tramite service principal, ma questo repository non configura tale modalità.
+Calls using `Scope Organization` require a Power BI tenant administrator. Administrative APIs also require the permissions and tenant settings applicable to each endpoint. The main script supports interactive user authentication. The metadata scan also accepts service-principal authentication, but this repository does not configure that mode.
 
-## Esecuzione
+## Running the scripts
 
-Raccolta standard (i risultati vengono salvati in `Output` accanto agli script):
+Run the standard collection. Results are saved under the fixed `Output` folder next to the scripts:
 
 ```powershell
 .\00_main_DownloadObjects_Tenant_PBI.ps1
 ```
 
-Esecuzione con activity events e scansione globale:
+Include activity events and the global scan:
 
 ```powershell
 .\00_main_DownloadObjects_Tenant_PBI.ps1 -IncludeActivityEvents -IncludeGlobalScan
 ```
 
-Gli script singoli si eseguono in una sessione autenticata con `Connect-PowerBIServiceAccount` e scrivono in `Output` accanto agli script. La cartella non è configurabile tramite parametri. Gli script `05`, `06` e `10` leggono i risultati rispettivamente dalle cartelle di `04`, `02` e `09`.
+Individual scripts run in an authenticated session and write to the same fixed `Output` folder. The output folder cannot be configured through script parameters. Scripts `05`, `06`, and `10` read the results from scripts `04`, `02`, and `09`, respectively.
 
-## Struttura delle cartelle
+## Folder structure
 
-La struttura locale è separata dagli script:
+Local input and output data are kept separate from the scripts:
 
 ```text
-Input/                               # riservata a eventuali input locali
-└── .gitkeep                         # gli script attuali non richiedono file in questa cartella
+Input/                               # Reserved for local input files
+└── .gitkeep                         # Current scripts do not require files in this folder
 
-Output/                              # mantenuta con .gitkeep; i risultati generati sono ignorati da Git
-└── Run_<data-ora>_<id>/             # una cartella nuova per ogni esecuzione del main
+Output/                              # Generated results are ignored by Git
+└── Run_<timestamp>_<id>/            # A new folder for each main-script run
     ├── 01_workspaces/
     ├── 02_users/
     ├── 03_reports/
@@ -112,11 +130,10 @@ Output/                              # mantenuta con .gitkeep; i risultati gener
     ├── 08_dashboards/
     ├── 09_dataflows/
     ├── 10_dataflows_datasources/
-    ├── 11_activity_events/          # se richiesto
-    └── 99_GlobalScan/               # se richiesto
+    ├── 11_activity_events/          # If requested
+    └── 99_GlobalScan/               # If requested
 ```
 
-Il main usa sempre `Output` accanto agli script e crea al suo interno una sottocartella `Run_<data-ora>_<id>` per ogni esecuzione. Gli script singoli scrivono direttamente nelle sottocartelle numerate di `Output`. `Input/` è riservata a eventuali input locali; gli script attuali non leggono file da questa cartella.
+The main script always uses `Output` next to the scripts and creates a `Run_<timestamp>_<id>` subfolder for each run. Individual scripts write directly to their numbered subfolders under `Output`. `Input/` is reserved for local input files; the current scripts do not read files from this folder.
 
-Le regole di [.gitignore](./.gitignore) mantengono i placeholder `Input/.gitkeep` e `Output/.gitkeep`, ed escludono gli input locali, i risultati sotto `Output/` e i file di log.
-
+The [.gitignore](./.gitignore) rules preserve the `Input/.gitkeep` and `Output/.gitkeep` placeholders, and exclude local input files, generated results under `Output/`, and log files.
